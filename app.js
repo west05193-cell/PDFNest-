@@ -18,7 +18,7 @@ function hideLoading(){loading.classList.add('hidden');document.body.classList.r
 document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>openTool(b.dataset.tool)));
 function openTool(t){
  current=t;$('#workspace').classList.remove('hidden');$('#tool-title').textContent=tools[t][0];$('#tool-desc').textContent=tools[t][1];$('#file-hint').textContent=tools[t][2];
- input.accept=t==='jpgpdf'?'image/jpeg,image/png':'.pdf,application/pdf';input.multiple=['merge','jpgpdf'].includes(t);input.value='';files=[];render();options.innerHTML='';
+ input.accept=t==='jpgpdf'?'image/jpeg,image/png,image/webp':'.pdf,application/pdf';input.multiple=['merge','jpgpdf'].includes(t);input.value='';files=[];render();options.innerHTML='';
  if(['split','extract'].includes(t))options.innerHTML='<label>Pages (e.g. 1-3,5): <input id="pages" placeholder="1-3,5"></label>';
  if(t==='rotate')options.innerHTML='<label>Rotation: <select id="angle"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">270°</option></select></label>';
  $('#workspace').scrollIntoView({behavior:'smooth'});
@@ -30,7 +30,7 @@ function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 function size(n){return n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB'}
 $('#dropzone').addEventListener('dragover',e=>{e.preventDefault();$('#dropzone').style.borderColor='#2563eb'});
 $('#dropzone').addEventListener('dragleave',()=>$('#dropzone').style.borderColor='');
-$('#dropzone').addEventListener('drop',e=>{e.preventDefault();files=[...e.dataTransfer.files].filter(f=>current==='jpgpdf'?/^image\/(jpeg|png)$/.test(f.type):f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf'));render()});
+$('#dropzone').addEventListener('drop',e=>{e.preventDefault();files=[...e.dataTransfer.files].filter(f=>current==='jpgpdf'?/^image\/(jpeg|png|webp)$/.test(f.type):f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf'));render()});
 function parsePages(s,total){
  if(!s.trim())throw Error('Enter page numbers or ranges first.');
  const set=new Set();
@@ -51,7 +51,7 @@ async function run(){
   const {PDFDocument,degrees}=PDFLib;
   if(current==='jpgpdf'){
    const out=await PDFDocument.create();
-   for(const f of files){updateLoading('Adding image: '+f.name);const bytes=await f.arrayBuffer(),img=f.type==='image/png'?await out.embedPng(bytes):await out.embedJpg(bytes),page=out.addPage([img.width,img.height]);page.drawImage(img,{x:0,y:0,width:img.width,height:img.height})}
+   for(const f of files){updateLoading('Adding image: '+f.name);let bytes=await f.arrayBuffer(),img;if(f.type==='image/png')img=await out.embedPng(bytes);else if(f.type==='image/webp'){const bitmap=await createImageBitmap(f),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext('2d').drawImage(bitmap,0,0);const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png)throw Error('Could not read WebP image: '+f.name);img=await out.embedPng(await png.arrayBuffer());bitmap.close();canvas.width=0;canvas.height=0}else img=await out.embedJpg(bytes);const page=out.addPage([img.width,img.height]);page.drawImage(img,{x:0,y:0,width:img.width,height:img.height})}
    save(new Blob([await out.save()],{type:'application/pdf'}),'images.pdf');
   }else if(current==='merge'){
    if(files.length<2)throw Error('Choose at least two PDF files.');
