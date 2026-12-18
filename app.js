@@ -11,6 +11,10 @@ const tools={
 };
 let current='merge',files=[];
 const input=$('#file-input'),list=$('#file-list'),process=$('#process'),status=$('#status'),downloads=$('#downloads'),options=$('#options');
+const loading=$('#processing-screen'),loadingTitle=$('#loading-title'),loadingMessage=$('#loading-message');
+function showLoading(message){loadingTitle.textContent=tools[current][0]+' in progress';loadingMessage.textContent=message;loading.classList.remove('hidden');document.body.classList.add('is-processing');loading.setAttribute('aria-hidden','false')}
+function updateLoading(message){loadingMessage.textContent=message}
+function hideLoading(){loading.classList.add('hidden');document.body.classList.remove('is-processing');loading.setAttribute('aria-hidden','true')}
 document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>openTool(b.dataset.tool)));
 function openTool(t){
  current=t;$('#workspace').classList.remove('hidden');$('#tool-title').textContent=tools[t][0];$('#tool-desc').textContent=tools[t][1];$('#file-hint').textContent=tools[t][2];
@@ -40,26 +44,27 @@ function parsePages(s,total){
 }
 function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.textContent='Download '+name;downloads.append(a);setTimeout(()=>URL.revokeObjectURL(url),60000)}
 async function run(){
- process.disabled=true;downloads.innerHTML='';status.textContent='Working in your browser…';
+ process.disabled=true;downloads.innerHTML='';status.textContent='';showLoading('Preparing your files securely in this browser…');
  try{
   if(!window.PDFLib)throw Error('PDF library is still loading. Please wait a moment and try again.');
+  updateLoading('Reading your selected files…');
   const {PDFDocument,degrees}=PDFLib;
   if(current==='jpgpdf'){
    const out=await PDFDocument.create();
-   for(const f of files){const bytes=await f.arrayBuffer(),img=f.type==='image/png'?await out.embedPng(bytes):await out.embedJpg(bytes),page=out.addPage([img.width,img.height]);page.drawImage(img,{x:0,y:0,width:img.width,height:img.height})}
+   for(const f of files){updateLoading('Adding image: '+f.name);const bytes=await f.arrayBuffer(),img=f.type==='image/png'?await out.embedPng(bytes):await out.embedJpg(bytes),page=out.addPage([img.width,img.height]);page.drawImage(img,{x:0,y:0,width:img.width,height:img.height})}
    save(new Blob([await out.save()],{type:'application/pdf'}),'images.pdf');
   }else if(current==='merge'){
    if(files.length<2)throw Error('Choose at least two PDF files.');
    const out=await PDFDocument.create();
-   for(const f of files){const src=await PDFDocument.load(await f.arrayBuffer()),pages=await out.copyPages(src,src.getPageIndices());pages.forEach(p=>out.addPage(p))}
+   for(const f of files){updateLoading('Merging: '+f.name);const src=await PDFDocument.load(await f.arrayBuffer()),pages=await out.copyPages(src,src.getPageIndices());pages.forEach(p=>out.addPage(p))}
    save(new Blob([await out.save()],{type:'application/pdf'}),'merged.pdf');
   }else if(current==='pdfjpg'){
    if(!window.pdfjsLib)throw Error('PDF renderer is still loading.');
    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-   const doc=await pdfjsLib.getDocument({data:await files[0].arrayBuffer()}).promise;
-   for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n),viewport=page.getViewport({scale:1.6}),canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.9));if(!blob)throw Error('Could not render page '+n+' as JPG.');save(blob,'page-'+n+'.jpg');canvas.width=0;canvas.height=0}
+   updateLoading('Opening PDF pages for image conversion…');const doc=await pdfjsLib.getDocument({data:await files[0].arrayBuffer()}).promise;
+   for(let n=1;n<=doc.numPages;n++){updateLoading('Rendering page '+n+' of '+doc.numPages+'…');const page=await doc.getPage(n),viewport=page.getViewport({scale:1.6}),canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.9));if(!blob)throw Error('Could not render page '+n+' as JPG.');save(blob,'page-'+n+'.jpg');canvas.width=0;canvas.height=0}
   }else{
-   const sourceBytes=await files[0].arrayBuffer(),doc=await PDFDocument.load(sourceBytes),total=doc.getPageCount();
+   updateLoading('Reading PDF structure…');const sourceBytes=await files[0].arrayBuffer(),doc=await PDFDocument.load(sourceBytes),total=doc.getPageCount();
    if(current==='rotate'){
     const angle=Number($('#angle').value);doc.getPages().forEach(p=>p.setRotation(degrees((p.getRotation().angle+angle)%360)));
     save(new Blob([await doc.save()],{type:'application/pdf'}),'rotated.pdf');
@@ -67,7 +72,7 @@ async function run(){
     const ids=parsePages($('#pages').value,total),out=await PDFDocument.create(),pages=await out.copyPages(doc,ids);pages.forEach(p=>out.addPage(p));
     save(new Blob([await out.save()],{type:'application/pdf'}),current==='split'?'split-pages.pdf':'extracted-pages.pdf');
    }else if(current==='compress'){
-    const optimized=await doc.save({useObjectStreams:true,addDefaultPage:false});
+    updateLoading('Optimizing the PDF without reducing quality…');const optimized=await doc.save({useObjectStreams:true,addDefaultPage:false});
     const smaller=optimized.byteLength<sourceBytes.byteLength;
     const result=smaller?optimized:sourceBytes;
     save(new Blob([result],{type:'application/pdf'}),smaller?'optimized.pdf':'original-unchanged.pdf');
@@ -79,7 +84,7 @@ async function run(){
   }
   status.textContent='Done! Your file is ready to download.';
  }catch(e){status.textContent=e.message||'Something went wrong. Please try another file.'}
- finally{process.disabled=false}
+ finally{hideLoading();process.disabled=false}
 }
 process.addEventListener('click',run);
 })();
