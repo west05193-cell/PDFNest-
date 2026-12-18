@@ -18,13 +18,13 @@ function hideLoading(){loading.classList.add('hidden');document.body.classList.r
 document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>openTool(b.dataset.tool)));
 function openTool(t){
  current=t;$('#workspace').classList.remove('hidden');$('#tool-title').textContent=tools[t][0];$('#tool-desc').textContent=tools[t][1];$('#file-hint').textContent=tools[t][2];
- input.accept=t==='jpgpdf'?'image/jpeg,image/png,image/webp':'.pdf,application/pdf';input.multiple=['merge','jpgpdf'].includes(t);input.value='';files=[];render();options.innerHTML='';
+ input.accept=t==='jpgpdf'?'image/jpeg,image/png,image/webp':'.pdf,application/pdf';input.multiple=['merge','jpgpdf'].includes(t);input.value='';files=[];render();if(t==='merge')$('#file-hint').textContent='Select multiple PDFs together, or tap here again to add files one by one.';options.innerHTML='';
  if(['split','extract'].includes(t))options.innerHTML='<label>Pages (e.g. 1-3,5): <input id="pages" placeholder="1-3,5"></label>';
  if(t==='rotate')options.innerHTML='<label>Rotation: <select id="angle"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">270°</option></select></label>';
  $('#workspace').scrollIntoView({behavior:'smooth'});
 }
 $('#close-tool').onclick=()=>$('#workspace').classList.add('hidden');
-input.addEventListener('change',()=>{files=[...input.files];render()});
+input.addEventListener('change',()=>{const selected=[...input.files];if(current==='merge'||current==='jpgpdf'){const known=new Set(files.map(f=>f.name+'|'+f.size+'|'+f.lastModified));files=[...files,...selected.filter(f=>!known.has(f.name+'|'+f.size+'|'+f.lastModified))]}else{files=selected}input.value='';render()});
 function render(){list.innerHTML=files.map(f=>'<div class="file-row"><span>'+esc(f.name)+'</span><span>'+size(f.size)+'</span></div>').join('');process.disabled=!files.length;status.textContent='';downloads.innerHTML=''}
 function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function size(n){return n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB'}
