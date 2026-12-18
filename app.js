@@ -1,1 +1,85 @@
-(()=>{'use strict';const $=s=>document.querySelector(s);const tools={merge:['Merge PDF','Combine multiple PDF files into one.','Select at least two PDF files.'],split:['Split PDF','Extract a range of pages into a new PDF.','Select one PDF file.'],compress:['Compress PDF','Re-save your PDF with optimized structure.','Note: browser-side re-saving may not significantly reduce every PDF.'],jpgpdf:['JPG to PDF','Convert JPG or PNG images into a PDF.','Select one or more JPG or PNG images.'],pdfjpg:['PDF to JPG','Render PDF pages as JPG images.','Select one PDF file.'],rotate:['Rotate PDF','Rotate every page in your PDF.','Select one PDF file.'],extract:['Extract PDF Pages','Save only selected pages into a new PDF.','Select one PDF file.']};let current='merge',files=[];const input=$('#file-input'),list=$('#file-list'),process=$('#process'),status=$('#status'),downloads=$('#downloads'),options=$('#options');document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>openTool(b.dataset.tool)));function openTool(t){current=t;$('#workspace').classList.remove('hidden');$('#tool-title').textContent=tools[t][0];$('#tool-desc').textContent=tools[t][1];$('#file-hint').textContent=tools[t][2];input.accept=t==='jpgpdf'?'image/jpeg,image/png':'.pdf,application/pdf';input.multiple=['merge','jpgpdf'].includes(t);input.value='';files=[];render();options.innerHTML='';if(['split','extract'].includes(t))options.innerHTML='<label>Pages (e.g. 1-3,5): <input id="pages" placeholder="1-3,5"></label>';if(t==='rotate')options.innerHTML='<label>Rotation: <select id="angle"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">270°</option></select></label>';$('#workspace').scrollIntoView({behavior:'smooth'});}$('#close-tool').onclick=()=>$('#workspace').classList.add('hidden');input.addEventListener('change',()=>{files=[...input.files];render()});function render(){list.innerHTML=files.map(f=>'<div class="file-row"><span>'+esc(f.name)+'</span><span>'+size(f.size)+'</span></div>').join('');process.disabled=!files.length;status.textContent='';downloads.innerHTML=''}function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function size(n){return n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB'}$('#dropzone').addEventListener('dragover',e=>{e.preventDefault();$('#dropzone').style.borderColor='#2563eb'});$('#dropzone').addEventListener('dragleave',()=>$('#dropzone').style.borderColor='');$('#dropzone').addEventListener('drop',e=>{e.preventDefault();files=[...e.dataTransfer.files].filter(f=>current==='jpgpdf'?/^image\/(jpeg|png)$/.test(f.type):f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf'));render()});function parsePages(s,total){if(!s.trim())throw Error('Enter page numbers or ranges first.');let set=new Set();for(const part of s.split(',')){const p=part.trim().split('-').map(Number);if(p.some(n=>!Number.isInteger(n)||n<1||n>total)||p.length>2)throw Error('Invalid page range. This PDF has '+total+' pages.');for(let n=p[0];n<=(p[1]||p[0]);n++)set.add(n-1)}return [...set].sort((a,b)=>a-b)}function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.textContent='Download '+name;downloads.append(a);setTimeout(()=>URL.revokeObjectURL(url),60000)}async function run(){process.disabled=true;downloads.innerHTML='';status.textContent='Working in your browser…';try{if(!window.PDFLib)throw Error('PDF library is still loading. Please wait a moment and try again.');const {PDFDocument, degrees}=PDFLib;if(current==='jpgpdf'){const out=await PDFDocument.create();for(const f of files){const bytes=await f.arrayBuffer(),img=f.type==='image/png'?await out.embedPng(bytes):await out.embedJpg(bytes),page=out.addPage([img.width,img.height]);page.drawImage(img,{x:0,y:0,width:img.width,height:img.height})}save(new Blob([await out.save()],{type:'application/pdf'}),'images.pdf')}else if(current==='merge'){if(files.length<2)throw Error('Choose at least two PDF files.');const out=await PDFDocument.create();for(const f of files){const src=await PDFDocument.load(await f.arrayBuffer()),pages=await out.copyPages(src,src.getPageIndices());pages.forEach(p=>out.addPage(p))}save(new Blob([await out.save()],{type:'application/pdf'}),'merged.pdf')}else if(current==='pdfjpg'){if(!window.pdfjsLib)throw Error('PDF renderer is still loading.');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';const doc=await pdfjsLib.getDocument({data:await files[0].arrayBuffer()}).promise;for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n),viewport=page.getViewport({scale:1.6}),canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.9));save(blob,'page-'+n+'.jpg')}}else{const doc=await PDFDocument.load(await files[0].arrayBuffer()),total=doc.getPageCount();if(current==='rotate'){const angle=Number($('#angle').value);doc.getPages().forEach(p=>p.setRotation(degrees((p.getRotation().angle+angle)%360)))}else if(current==='split'||current==='extract'){const ids=parsePages($('#pages').value,total),out=await PDFDocument.create(),pages=await out.copyPages(doc,ids);pages.forEach(p=>out.addPage(p));save(new Blob([await out.save()],{type:'application/pdf'}),current==='split'?'split-pages.pdf':'extracted-pages.pdf')}else if(current==='compress'){const bytes=await doc.save({useObjectStreams:true,addDefaultPage:false});save(new Blob([bytes],{type:'application/pdf'}),'optimized.pdf')}if(current==='rotate')save(new Blob([await doc.save()],{type:'application/pdf'}),'rotated.pdf')}status.textContent='Done! Your file is ready to download.'}catch(e){status.textContent=e.message||'Something went wrong. Please try another file.'}finally{process.disabled=false}}process.addEventListener('click',run);})();
+(()=>{'use strict';
+const $=s=>document.querySelector(s);
+const tools={
+ merge:['Merge PDF','Combine multiple PDF files into one.','Select at least two PDF files.'],
+ split:['Split PDF','Extract selected pages into a new PDF.','Select one PDF file.'],
+ compress:['Lossless PDF Optimization','Optimize the PDF structure without lowering image quality or rasterizing pages.','Select one PDF file.'],
+ jpgpdf:['JPG to PDF','Convert JPG or PNG images into a PDF.','Select one or more JPG or PNG images.'],
+ pdfjpg:['PDF to JPG','Render PDF pages as JPG images.','Select one PDF file.'],
+ rotate:['Rotate PDF','Rotate every page in your PDF.','Select one PDF file.'],
+ extract:['Extract PDF Pages','Save only selected pages into a new PDF.','Select one PDF file.']
+};
+let current='merge',files=[];
+const input=$('#file-input'),list=$('#file-list'),process=$('#process'),status=$('#status'),downloads=$('#downloads'),options=$('#options');
+document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>openTool(b.dataset.tool)));
+function openTool(t){
+ current=t;$('#workspace').classList.remove('hidden');$('#tool-title').textContent=tools[t][0];$('#tool-desc').textContent=tools[t][1];$('#file-hint').textContent=tools[t][2];
+ input.accept=t==='jpgpdf'?'image/jpeg,image/png':'.pdf,application/pdf';input.multiple=['merge','jpgpdf'].includes(t);input.value='';files=[];render();options.innerHTML='';
+ if(['split','extract'].includes(t))options.innerHTML='<label>Pages (e.g. 1-3,5): <input id="pages" placeholder="1-3,5"></label>';
+ if(t==='rotate')options.innerHTML='<label>Rotation: <select id="angle"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">270°</option></select></label>';
+ $('#workspace').scrollIntoView({behavior:'smooth'});
+}
+$('#close-tool').onclick=()=>$('#workspace').classList.add('hidden');
+input.addEventListener('change',()=>{files=[...input.files];render()});
+function render(){list.innerHTML=files.map(f=>'<div class="file-row"><span>'+esc(f.name)+'</span><span>'+size(f.size)+'</span></div>').join('');process.disabled=!files.length;status.textContent='';downloads.innerHTML=''}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function size(n){return n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB'}
+$('#dropzone').addEventListener('dragover',e=>{e.preventDefault();$('#dropzone').style.borderColor='#2563eb'});
+$('#dropzone').addEventListener('dragleave',()=>$('#dropzone').style.borderColor='');
+$('#dropzone').addEventListener('drop',e=>{e.preventDefault();files=[...e.dataTransfer.files].filter(f=>current==='jpgpdf'?/^image\/(jpeg|png)$/.test(f.type):f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf'));render()});
+function parsePages(s,total){
+ if(!s.trim())throw Error('Enter page numbers or ranges first.');
+ const set=new Set();
+ for(const part of s.split(',')){
+  const p=part.trim().split('-').map(Number);
+  if(p.length>2||p.some(n=>!Number.isInteger(n)||n<1||n>total)||(p.length===2&&p[0]>p[1]))throw Error('Invalid page range. This PDF has '+total+' pages.');
+  for(let n=p[0];n<=(p[1]||p[0]);n++)set.add(n-1);
+ }
+ if(!set.size)throw Error('No pages selected.');
+ return [...set].sort((a,b)=>a-b);
+}
+function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.textContent='Download '+name;downloads.append(a);setTimeout(()=>URL.revokeObjectURL(url),60000)}
+async function run(){
+ process.disabled=true;downloads.innerHTML='';status.textContent='Working in your browser…';
+ try{
+  if(!window.PDFLib)throw Error('PDF library is still loading. Please wait a moment and try again.');
+  const {PDFDocument,degrees}=PDFLib;
+  if(current==='jpgpdf'){
+   const out=await PDFDocument.create();
+   for(const f of files){const bytes=await f.arrayBuffer(),img=f.type==='image/png'?await out.embedPng(bytes):await out.embedJpg(bytes),page=out.addPage([img.width,img.height]);page.drawImage(img,{x:0,y:0,width:img.width,height:img.height})}
+   save(new Blob([await out.save()],{type:'application/pdf'}),'images.pdf');
+  }else if(current==='merge'){
+   if(files.length<2)throw Error('Choose at least two PDF files.');
+   const out=await PDFDocument.create();
+   for(const f of files){const src=await PDFDocument.load(await f.arrayBuffer()),pages=await out.copyPages(src,src.getPageIndices());pages.forEach(p=>out.addPage(p))}
+   save(new Blob([await out.save()],{type:'application/pdf'}),'merged.pdf');
+  }else if(current==='pdfjpg'){
+   if(!window.pdfjsLib)throw Error('PDF renderer is still loading.');
+   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+   const doc=await pdfjsLib.getDocument({data:await files[0].arrayBuffer()}).promise;
+   for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n),viewport=page.getViewport({scale:1.6}),canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.9));if(!blob)throw Error('Could not render page '+n+' as JPG.');save(blob,'page-'+n+'.jpg');canvas.width=0;canvas.height=0}
+  }else{
+   const sourceBytes=await files[0].arrayBuffer(),doc=await PDFDocument.load(sourceBytes),total=doc.getPageCount();
+   if(current==='rotate'){
+    const angle=Number($('#angle').value);doc.getPages().forEach(p=>p.setRotation(degrees((p.getRotation().angle+angle)%360)));
+    save(new Blob([await doc.save()],{type:'application/pdf'}),'rotated.pdf');
+   }else if(current==='split'||current==='extract'){
+    const ids=parsePages($('#pages').value,total),out=await PDFDocument.create(),pages=await out.copyPages(doc,ids);pages.forEach(p=>out.addPage(p));
+    save(new Blob([await out.save()],{type:'application/pdf'}),current==='split'?'split-pages.pdf':'extracted-pages.pdf');
+   }else if(current==='compress'){
+    const optimized=await doc.save({useObjectStreams:true,addDefaultPage:false});
+    const smaller=optimized.byteLength<sourceBytes.byteLength;
+    const result=smaller?optimized:sourceBytes;
+    save(new Blob([result],{type:'application/pdf'}),smaller?'optimized.pdf':'original-unchanged.pdf');
+    status.textContent=smaller
+     ?'Lossless optimization complete: '+size(sourceBytes.byteLength)+' → '+size(optimized.byteLength)+'. Text, images and page quality were not intentionally reduced.'
+     :'No smaller lossless version was produced. Your original PDF is provided unchanged ('+size(sourceBytes.byteLength)+'). No quality was sacrificed.';
+    return;
+   }
+  }
+  status.textContent='Done! Your file is ready to download.';
+ }catch(e){status.textContent=e.message||'Something went wrong. Please try another file.'}
+ finally{process.disabled=false}
+}
+process.addEventListener('click',run);
+})();
