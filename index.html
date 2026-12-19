@@ -12,6 +12,7 @@
 <script src="app.js" defer></script>
 </head>
 <body>
+<div id="site-loader" class="site-loader" role="status" aria-live="polite"><div class="site-loader-mark">P</div><div class="site-loader-spinner" aria-hidden="true"></div><h2>PDFNest</h2><p>Getting everything ready…</p></div>
 <header class="top"><a class="brand" href="index.html"><span class="logo">P</span> PDFNest</a><nav><a href="#tools">All tools</a><a href="about.html">About</a><a href="privacy.html">Privacy</a></nav></header>
 <main>
 <section class="hero"><div class="eyebrow">✦ SIMPLE · PRIVATE · FREE</div><h1>Everything you need to<br><span>work with PDFs.</span></h1><p>Easy-to-use PDF tools that run right in your browser. Your files stay on your device.</p><a class="primary" href="#tools">Explore free tools <span>→</span></a><div class="trust"><span>✓ No signup</span><span>✓ No file uploads</span><span>✓ Free to use</span></div></section>
@@ -30,4 +31,5 @@
 </main>
 <section id="processing-screen" class="processing-screen hidden" role="status" aria-live="polite" aria-hidden="true"><div class="loading-card"><div class="loader-spinner" aria-hidden="true"></div><div class="eyebrow">PDFNEST · PLEASE WAIT</div><h2 id="loading-title">Processing your file</h2><p id="loading-message">Preparing your files securely in this browser…</p><div class="loading-track"><span></span></div><small>Your files stay on your device. Please keep this tab open.</small></div></section>
 <footer><a class="brand" href="index.html"><span class="logo">P</span> PDFNest</a><p>Free PDF tools. Private by design.</p><div><a href="about.html">About</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms</a></div><small>© 2026 PDFNest. All rights reserved.</small></footer>
+<script>(function(){var loader=document.getElementById('site-loader');function hide(){if(loader){loader.classList.add('site-loader-done');loader.setAttribute('aria-hidden','true');}}if(document.readyState==='complete'){setTimeout(hide,250);}else{window.addEventListener('load',function(){setTimeout(hide,250);},{once:true});}setTimeout(hide,12000);})();</script>
 </body></html>
