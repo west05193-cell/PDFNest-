@@ -19,7 +19,8 @@ document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',(
 function openTool(t){
  current=t;$('#workspace').classList.remove('hidden');$('#tool-title').textContent=tools[t][0];$('#tool-desc').textContent=tools[t][1];$('#file-hint').textContent=tools[t][2];
  input.accept=t==='jpgpdf'?'image/jpeg,image/png,image/webp':'.pdf,application/pdf';input.multiple=['merge','jpgpdf'].includes(t);input.value='';files=[];render();if(t==='merge')$('#file-hint').textContent='Select multiple PDFs together, or tap here again to add files one by one.';options.innerHTML='';
- if(['split','extract'].includes(t))options.innerHTML='<label>Pages (e.g. 1-3,5): <input id="pages" placeholder="1-3,5"></label>';
+ if(['split','extract','deletepages'].includes(t))options.innerHTML='<label>Pages (e.g. 1-3,5): <input id="pages" placeholder="1-3,5"></label>';
+ if(t==='watermark')options.innerHTML='<label>Watermark text: <input id="watermark-text" maxlength="80" placeholder="CONFIDENTIAL or your brand"></label><label><input id="add-page-numbers" type="checkbox" checked> Add page numbers</label><label>Watermark opacity: <select id="watermark-opacity"><option value="0.12">Light</option><option value="0.2" selected>Medium</option><option value="0.3">Strong</option></select></label>';
  if(t==='rotate')options.innerHTML='<label>Rotation: <select id="angle"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">270°</option></select></label>';
  $('#workspace').scrollIntoView({behavior:'smooth'});
 }
@@ -71,6 +72,10 @@ async function run(){
    }else if(current==='split'||current==='extract'){
     const ids=parsePages($('#pages').value,total),out=await PDFDocument.create(),pages=await out.copyPages(doc,ids);pages.forEach(p=>out.addPage(p));
     save(new Blob([await out.save()],{type:'application/pdf'}),current==='split'?'split-pages.pdf':'extracted-pages.pdf');
+   }else if(current==='deletepages'){
+    const remove=new Set(parsePages($('#pages').value,total));if(remove.size>=total)throw Error('You cannot delete every page. Keep at least one page.');const keep=Array.from({length:total},(_,i)=>i).filter(i=>!remove.has(i));const out=await PDFDocument.create(),pages=await out.copyPages(doc,keep);pages.forEach(p=>out.addPage(p));save(new Blob([await out.save()],{type:'application/pdf'}),'pages-removed.pdf');status.textContent='Removed '+remove.size+' page(s). '+keep.length+' page(s) remain.';
+   }else if(current==='watermark'){
+    const text=$('#watermark-text').value.trim(),addNumbers=$('#add-page-numbers').checked;if(!text&&!addNumbers)throw Error('Enter watermark text or enable page numbers.');const font=await doc.embedFont(PDFLib.StandardFonts.Helvetica),opacity=Number($('#watermark-opacity').value);doc.getPages().forEach((page,i)=>{const {width,height}=page.getSize();if(text){const fontSize=Math.max(22,Math.min(54,width/10)),tw=font.widthOfTextAtSize(text,fontSize);page.drawText(text,{x:Math.max(10,(width-tw)/2),y:height/2,size:fontSize,font,color:PDFLib.rgb(.45,.5,.6),opacity,rotate:degrees(-35)});}if(addNumbers){const label=(i+1)+' / '+total,size=10,tw=font.widthOfTextAtSize(label,size);page.drawText(label,{x:(width-tw)/2,y:18,size,font,color:PDFLib.rgb(.35,.4,.5),opacity:.8});}});save(new Blob([await doc.save()],{type:'application/pdf'}),'watermarked.pdf');
    }else if(current==='compress'){
     updateLoading('Optimizing the PDF without reducing quality…');const optimized=await doc.save({useObjectStreams:true,addDefaultPage:false});
     const smaller=optimized.byteLength<sourceBytes.byteLength;
