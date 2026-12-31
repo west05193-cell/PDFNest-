@@ -7,7 +7,9 @@ const tools={
  jpgpdf:['JPG to PDF','Convert JPG or PNG images into a PDF.','Select one or more JPG or PNG images.'],
  pdfjpg:['PDF to JPG','Render PDF pages as JPG images.','Select one PDF file.'],
  rotate:['Rotate PDF','Rotate every page in your PDF.','Select one PDF file.'],
- extract:['Extract PDF Pages','Save only selected pages into a new PDF.','Select one PDF file.']
+ extract:['Extract PDF Pages','Save only selected pages into a new PDF.','Select one PDF file.'],
+ watermark:['Watermark & Page Numbers','Add a text watermark and page numbers to your PDF.','Select one PDF file.'],
+ deletepages:['Delete PDF Pages','Remove selected pages and save the remaining PDF.','Select one PDF file.']
 };
 let current='merge',files=[];
 const input=$('#file-input'),list=$('#file-list'),process=$('#process'),status=$('#status'),downloads=$('#downloads'),options=$('#options');
