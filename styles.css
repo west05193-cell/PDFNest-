@@ -5,3 +5,9 @@
 
 /* Initial full-page loading screen */
 .site-loader{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#f7faff;color:#17233c;transition:opacity .4s ease,visibility .4s ease}.site-loader.site-loader-done{opacity:0;visibility:hidden;pointer-events:none}.site-loader-mark{width:58px;height:58px;display:grid;place-items:center;border-radius:18px;background:#2563eb;color:#fff;font-size:30px;font-weight:800;box-shadow:0 10px 25px #2563eb35}.site-loader-spinner{width:30px;height:30px;border:3px solid #dce7fa;border-top-color:#2563eb;border-radius:50%;animation:site-loader-turn .8s linear infinite}.site-loader h2{margin:2px 0 0;font-size:22px}.site-loader p{margin:0;color:#718096;font-size:12px}@keyframes site-loader-turn{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.site-loader,.site-loader-spinner{transition:none;animation:none}}
+
+/* Added PDF tool controls */
+.options input[type="checkbox"]{width:auto;accent-color:var(--blue);margin:0 6px 0 0}
+.options select{padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:13px}
+.options label{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.options input[type="text"]{width:min(100%,320px)}
